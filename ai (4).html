@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>我指揮多個 AI，把想法做成真的能用的產品</title>
+  <style>
+    :root {
+      --bg-paper: #faf8f3;
+      --ink-blue: #16325c;
+      --ink-muted: #354e73;
+      --accent-orange: #d95d16;
+      --accent-soft: rgba(217, 93, 22, 0.09);
+      --line-soft: rgba(22, 50, 92, 0.16);
+      --surface-white: #fffdf9;
+      --dot-color: rgba(22, 50, 92, 0.06);
+      --card-shadow: rgba(22, 50, 92, 0.08);
+    }
+
+    [data-theme="dark"] {
+      --bg-paper: #121c2b;
+      --ink-blue: #e8eef7;
+      --ink-muted: #b3c2d8;
+      --accent-orange: #f07d3a;
+      --accent-soft: rgba(240, 125, 58, 0.15);
+      --line-soft: rgba(232, 238, 247, 0.2);
+      --surface-white: #1b283b;
+      --dot-color: rgba(232, 238, 247, 0.07);
+      --card-shadow: rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: var(--bg-paper);
+      color: var(--ink-blue);
+      font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC", sans-serif;
+      line-height: 1.75;
+      font-size: 16px;
+      overflow-x: hidden;
+      background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+      background-size: 24px 24px;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* 浮動控制列（音樂開關與深淺色切換） */
+    .floating-controls {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.45rem 0.8rem;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--ink-blue);
+      background: var(--surface-white);
+      border: 2px solid var(--ink-blue);
+      border-radius: 10px 12px 9px 11px / 11px 9px 12px 10px;
+      box-shadow: 3px 3px 0 var(--card-shadow);
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .ctrl-btn:hover {
+      transform: translate(-1px, -1px);
+      border-color: var(--accent-orange);
+      color: var(--accent-orange);
+    }
+
+    .ctrl-btn.is-active {
+      background: var(--accent-orange);
+      border-color: var(--accent-orange);
+      color: #ffffff;
+    }
+
+    /* 鍵盤操作焦點樣式 */
+    :focus-visible {
+      outline: 3px solid var(--accent-orange);
+      outline-offset: 4px;
+      border-radius: 6px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 1.25rem;
+    }
+
+    section,
+    header,
+    footer {
+      width: 100%;
+    }
+
+    /* 導覽跳過連結（無障礙） */
+    .skip-link {
+      position: absolute;
+      top: -100px;
+      left: 1rem;
+      background: var(--ink-blue);
+      color: #ffffff;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      text-decoration: none;
+      font-weight: 700;
+      z-index: 100;
+    }
+
+    .skip-link:focus {
+      top: 1rem;
+    }
+
+    /* 區塊通用標題 */
+    .section-wrap {
+      padding: 4.5rem 0;
+      border-top: 1.5px dashed var(--line-soft);
+      scroll-margin-top: 1.5rem;
+    }
+
+    .section-label {
+      display: inline-block;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--accent-orange);
+      margin-bottom: 0.5rem;
+    }
+
+    .section-title {
+      font-size: clamp(1.55rem, 4vw, 2.15rem);
+      font-weight: 800;
+      color: var(--ink-blue);
+      line-height: 1.3;
+      margin-bottom: 1.75rem;
+    }
+
+    /* 輕微進場動畫 */
+    .reveal {
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* 1. 首屏 Hero */
+    .hero {
+      padding: 4.5rem 0 4rem;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 2.5rem;
+      align-items: center;
+    }
+
+    .hero-content {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1.5rem;
+    }
+
+    .hero-photo-wrap {
+      display: flex;
+      justify-content: center;
+    }
+
+    .hero-photo {
+      width: min(260px, 75vw);
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 18px 24px 16px 22px / 22px 16px 24px 18px;
+      border: 2.5px solid var(--ink-blue);
+      box-shadow: 7px 7px 0 var(--accent-orange);
+      background-color: var(--surface-white);
+      display: block;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.95rem, 5.2vw, 3.15rem);
+      font-weight: 800;
+      line-height: 1.28;
+      letter-spacing: 0.02em;
+      color: var(--ink-blue);
+      max-width: 18em;
+    }
+
+    .hero-underline {
+      width: min(320px, 82%);
+      height: 14px;
+      margin-top: -0.75rem;
+    }
+
+    .hero-sub {
+      font-size: clamp(1.05rem, 2.6vw, 1.25rem);
+      color: var(--ink-muted);
+      font-weight: 500;
+      line-height: 1.7;
+    }
+
+    .hero-sub .sep {
+      color: var(--accent-orange);
+      font-weight: 700;
+      margin: 0 0.4rem;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+      padding: 0.85rem 1.75rem;
+      background-color: var(--accent-orange);
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: 700;
+      text-decoration: none;
+      border-radius: 10px 14px 10px 12px / 12px 10px 14px 10px;
+      border: 2px solid var(--accent-orange);
+      box-shadow: 4px 4px 0 var(--ink-blue);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0 var(--ink-blue);
+    }
+
+    /* 2. 代表作：開源 AI 寵物（版面最大的一區） */
+    .flagship {
+      padding: 5.5rem 0;
+      border-top: 2px solid var(--ink-blue);
+      scroll-margin-top: 1rem;
+    }
+
+    .flagship-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem 1.5rem;
+      margin-bottom: 2.25rem;
+    }
+
+    .flagship-header .section-title {
+      margin-bottom: 0;
+      font-size: clamp(1.85rem, 4.6vw, 2.55rem);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--accent-orange);
+      background: var(--accent-soft);
+      border: 1.5px solid var(--accent-orange);
+      padding: 0.35rem 0.95rem;
+      border-radius: 999px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--accent-orange);
+      flex-shrink: 0;
+    }
+
+    .flagship-overview {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 2.25rem;
+      align-items: center;
+      margin-bottom: 3rem;
+      background: var(--surface-white);
+      border: 2px solid var(--ink-blue);
+      border-radius: 18px 14px 20px 16px / 14px 20px 16px 18px;
+      padding: 2rem 1.5rem;
+      box-shadow: 6px 6px 0 var(--card-shadow);
+    }
+
+    .overview-row {
+      margin-bottom: 1.5rem;
+    }
+
+    .overview-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .overview-key {
+      display: inline-block;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent-orange);
+      letter-spacing: 0.08em;
+      margin-bottom: 0.35rem;
+    }
+
+    .overview-text {
+      font-size: clamp(1.05rem, 2.4vw, 1.18rem);
+      font-weight: 600;
+      color: var(--ink-blue);
+    }
+
+    .feature-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .feature-list li {
+      position: relative;
+      padding-left: 1.35rem;
+      font-size: 1.02rem;
+      color: var(--ink-blue);
+      font-weight: 500;
+    }
+
+    .feature-list li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0.65em;
+      width: 8px;
+      height: 8px;
+      border: 2px solid var(--accent-orange);
+      border-radius: 2px;
+      transform: rotate(45deg);
+    }
+
+    .sketch-pet-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0.75rem;
+      border: 1.5px dashed rgba(22, 50, 92, 0.3);
+      border-radius: 14px;
+      background: var(--bg-paper);
+    }
+
+    .sketch-pet-img {
+      width: 100%;
+      max-width: 240px;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 12px 16px 10px 14px / 14px 10px 16px 12px;
+      border: 2px solid var(--ink-blue);
+      display: block;
+    }
+
+    /* 問題 -> 判斷 -> 結果 三步驟 */
+    .judgment-block {
+      margin-top: 2rem;
+    }
+
+    .judgment-heading {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--ink-blue);
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .judgment-heading::before {
+      content: "";
+      width: 24px;
+      height: 3px;
+      background: var(--accent-orange);
+      border-radius: 2px;
+    }
+
+    .steps-flow {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+      align-items: stretch;
+    }
+
+    .step-item {
+      padding: 1.35rem 1.25rem;
+      border-left: 4px solid var(--ink-blue);
+      background: var(--surface-white);
+      border-radius: 0 12px 12px 0;
+      border-top: 1px solid var(--line-soft);
+      border-right: 1px solid var(--line-soft);
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .step-item.is-highlight {
+      border-left-color: var(--accent-orange);
+      background: var(--accent-soft);
+    }
+
+    .step-tag {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: var(--ink-muted);
+      letter-spacing: 0.08em;
+      margin-bottom: 0.35rem;
+      display: block;
+    }
+
+    .step-item.is-highlight .step-tag {
+      color: var(--accent-orange);
+    }
+
+    .step-desc {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--ink-blue);
+    }
+
+    .step-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-orange);
+    }
+
+    .step-arrow svg {
+      width: 28px;
+      height: 28px;
+      transform: rotate(90deg);
+    }
+
+    /* 3. 我如何與 AI 協作（流程圖） */
+    .flow-diagram {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 2.75rem;
+    }
+
+    .flow-node {
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+      padding: 1.25rem 1.35rem;
+      border: 2px solid var(--ink-blue);
+      background: var(--surface-white);
+      border-radius: 14px 18px 14px 16px / 16px 14px 18px 14px;
+    }
+
+    .flow-node.node-me {
+      border-color: var(--accent-orange);
+      background: var(--accent-soft);
+      box-shadow: 4px 4px 0 rgba(217, 93, 22, 0.16);
+    }
+
+    .flow-node-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--ink-blue);
+      margin-bottom: 0.3rem;
+    }
+
+    .flow-node.node-me .flow-node-title {
+      color: var(--accent-orange);
+    }
+
+    .flow-node-desc {
+      font-size: 0.98rem;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .flow-connector-v {
+      width: 2px;
+      height: 28px;
+      background: var(--ink-blue);
+      position: relative;
+    }
+
+    .flow-connector-v::after {
+      content: "";
+      position: absolute;
+      bottom: -2px;
+      left: -5px;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 8px solid var(--ink-blue);
+    }
+
+    .flow-ai-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+      align-items: center;
+    }
+
+    .review-connector {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.3rem;
+      padding: 0.5rem;
+      text-align: center;
+    }
+
+    .review-connector-label {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--accent-orange);
+    }
+
+    .review-connector svg {
+      width: 64px;
+      height: 28px;
+    }
+
+    /* 交接與每週檢討（橫線條列，非卡片） */
+    .process-notes {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+      padding-top: 1.75rem;
+      border-top: 1.5px dashed var(--line-soft);
+    }
+
+    .process-note-item h3 {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--ink-blue);
+      margin-bottom: 0.35rem;
+    }
+
+    .process-note-item h3 span {
+      color: var(--accent-orange);
+      margin-right: 0.35rem;
+    }
+
+    .process-note-item p {
+      color: var(--ink-muted);
+      font-size: 0.98rem;
+    }
+
+    /* 4. 專業技能（雙欄文字清單，清爽無框線感） */
+    .skills-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .skill-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.35rem 1.5rem;
+      padding: 1.15rem 0;
+      border-bottom: 1.5px dashed var(--line-soft);
+    }
+
+    .skill-row:first-child {
+      border-top: 1.5px dashed var(--line-soft);
+    }
+
+    .skill-cat {
+      font-weight: 800;
+      color: var(--ink-blue);
+      font-size: 1.02rem;
+    }
+
+    .skill-val {
+      color: var(--ink-muted);
+      font-size: 1rem;
+      font-weight: 500;
+    }
+
+    /* 5. 持續學習（橘色左邊線引言風格） */
+    .learning-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      border-left: 3px solid var(--accent-orange);
+      padding-left: 1.35rem;
+    }
+
+    .learning-list li {
+      font-size: 1.05rem;
+      color: var(--ink-blue);
+      font-weight: 500;
+    }
+
+    /* 6. 其他作品 */
+    .other-work-name {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--ink-blue);
+      display: inline-block;
+      border-bottom: 3px solid var(--accent-orange);
+      padding-bottom: 0.15rem;
+    }
+
+    /* 專案與外部連結按鈕 */
+    .project-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-top: 1.1rem;
+    }
+
+    .link-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.5rem 1.05rem;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--ink-blue);
+      background: var(--surface-white);
+      border: 2px solid var(--ink-blue);
+      border-radius: 10px 14px 10px 12px / 12px 10px 14px 10px;
+      text-decoration: none;
+      box-shadow: 3px 3px 0 rgba(22, 50, 92, 0.12);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .link-chip:hover {
+      transform: translate(-1.5px, -1.5px);
+      border-color: var(--accent-orange);
+      color: var(--accent-orange);
+      box-shadow: 4px 4px 0 var(--ink-blue);
+    }
+
+    .link-chip.is-primary {
+      background: var(--accent-orange);
+      border-color: var(--accent-orange);
+      color: #ffffff;
+      box-shadow: 3px 3px 0 var(--ink-blue);
+    }
+
+    .link-chip.is-primary:hover {
+      color: #ffffff;
+      box-shadow: 5px 5px 0 var(--ink-blue);
+    }
+
+    /* 7. 聯繫我 */
+    .contact-section {
+      padding: 4.5rem 0 5.5rem;
+      border-top: 2px solid var(--ink-blue);
+    }
+
+    .contact-card {
+      background: var(--surface-white);
+      border: 2px solid var(--ink-blue);
+      border-radius: 16px 20px 14px 18px / 18px 14px 20px 16px;
+      padding: 2rem 1.75rem;
+      box-shadow: 6px 6px 0 var(--accent-orange);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1.25rem;
+    }
+
+    .contact-text {
+      font-size: 1.05rem;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .contact-form {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+      margin-top: 0.25rem;
+      padding-top: 1.25rem;
+      border-top: 1.5px dashed var(--line-soft);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.1rem;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .form-label {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--ink-blue);
+    }
+
+    .form-input,
+    .form-textarea {
+      width: 100%;
+      padding: 0.7rem 0.9rem;
+      font-family: inherit;
+      font-size: 0.98rem;
+      color: var(--ink-blue);
+      background: var(--bg-paper);
+      border: 2px solid var(--ink-blue);
+      border-radius: 10px 12px 9px 11px / 11px 9px 12px 10px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .form-textarea {
+      min-height: 110px;
+      resize: vertical;
+    }
+
+    .form-input:focus,
+    .form-textarea:focus {
+      outline: none;
+      border-color: var(--accent-orange);
+      box-shadow: 3px 3px 0 rgba(217, 93, 22, 0.2);
+    }
+
+    .form-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .btn-submit {
+      cursor: pointer;
+      font-family: inherit;
+      margin-top: 0;
+    }
+
+    .form-feedback {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--accent-orange);
+      min-height: 1.4em;
+    }
+
+    /* 7. 結尾 */
+    .closing {
+      padding: 4.5rem 0 5.5rem;
+      border-top: 2px solid var(--ink-blue);
+      text-align: left;
+    }
+
+    .closing-text {
+      font-size: clamp(1.25rem, 3.2vw, 1.65rem);
+      font-weight: 700;
+      color: var(--ink-blue);
+      line-height: 1.6;
+      max-width: 28em;
+    }
+
+    .closing-text .highlight {
+      color: var(--accent-orange);
+    }
+
+    /* 電腦版排版變化 */
+    @media (min-width: 768px) {
+      .container {
+        padding: 0 2.5rem;
+      }
+
+      .hero {
+        grid-template-columns: 1.35fr 0.65fr;
+        gap: 3rem;
+        padding: 6.5rem 0 5rem;
+      }
+
+      .hero-photo-wrap {
+        justify-content: flex-end;
+      }
+
+      .hero-photo {
+        width: 280px;
+      }
+
+      .flagship-overview {
+        grid-template-columns: 1.45fr 0.75fr;
+        padding: 2.5rem 2.75rem;
+      }
+
+      .steps-flow {
+        grid-template-columns: 1fr auto 1fr auto 1fr;
+        gap: 0.75rem;
+        align-items: center;
+      }
+
+      .step-arrow svg {
+        transform: rotate(0deg);
+      }
+
+      .flow-ai-row {
+        grid-template-columns: 1fr auto 1fr;
+        gap: 1.25rem;
+      }
+
+      .flow-node {
+        max-width: 100%;
+      }
+
+      .flow-node.node-me {
+        max-width: 440px;
+      }
+
+      .process-notes {
+        grid-template-columns: 1fr 1fr;
+        gap: 2.5rem;
+      }
+
+      .skill-row {
+        grid-template-columns: 180px 1fr;
+        align-items: baseline;
+      }
+
+      .form-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">跳至主要內容</a>
+
+  <!-- 浮動控制列：背景音樂與深淺色切換 -->
+  <div class="floating-controls" role="region" aria-label="頁面控制">
+    <button
+      type="button"
+      id="music-toggle"
+      class="ctrl-btn"
+      aria-pressed="false"
+      aria-label="播放背景音樂"
+    >
+      <svg id="music-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 18V5l12-2v13"></path>
+        <circle cx="6" cy="18" r="3"></circle>
+        <circle cx="18" cy="16" r="3"></circle>
+      </svg>
+      <span id="music-label">音樂關</span>
+    </button>
+
+    <button
+      type="button"
+      id="theme-toggle"
+      class="ctrl-btn"
+      aria-pressed="false"
+      aria-label="切換深淺色配色"
+    >
+      <svg id="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+      </svg>
+      <span id="theme-label">深色</span>
+    </button>
+  </div>
+
+  <audio id="bg-music" loop preload="none">
+    <source src="https://img.ai365.fans/artworks/2ef03359-4a26-4b15-8b6b-c78e098b1041/wnfnmschqnd.mp3" type="audio/mpeg" />
+  </audio>
+
+  <div class="container">
+    <!-- 1. 首屏 -->
+    <header class="hero">
+      <div class="hero-content">
+        <h1>我指揮多個 AI，把想法做成真的能用的產品</h1>
+        <svg class="hero-underline" viewBox="0 0 320 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M3 10 C 85 4, 210 13, 317 6" stroke="#d95d16" stroke-width="4" stroke-linecap="round" />
+        </svg>
+        <p class="hero-sub">
+          中山大學應用數學系畢業<span class="sep">｜</span>尋求 AI 應用／產品職缺
+        </p>
+        <a href="#flagship" class="btn-primary">
+          <span>看代表作</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14M5 12l7 7 7-7" />
+          </svg>
+        </a>
+      </div>
+
+      <div class="hero-photo-wrap">
+        <img
+          src="https://i.pinimg.com/736x/43/8d/50/438d50a2ba66141eeeb468e945de19e4.jpg"
+          alt="個人形象照"
+          class="hero-photo"
+          loading="eager"
+          onerror="this.onerror=null; this.src='https://placehold.co/400x400/faf8f3/16325c?text=Photo';"
+        />
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- 2. 代表作：開源 AI 寵物（版面最大的一區） -->
+      <section id="flagship" class="flagship reveal" aria-labelledby="flagship-title">
+        <div class="flagship-header">
+          <div>
+            <span class="section-label">代表作</span>
+            <h2 id="flagship-title" class="section-title">開源 AI 寵物</h2>
+          </div>
+          <span class="status-pill">
+            <span class="status-dot" aria-hidden="true"></span>
+            已上線，持續更新
+          </span>
+        </div>
+
+        <div class="flagship-overview">
+          <div>
+            <div class="overview-row">
+              <span class="overview-key">理念</span>
+              <p class="overview-text">不只是電腦裡的電子寵物，而是接近真實的夥伴</p>
+            </div>
+            <div class="overview-row">
+              <span class="overview-key">特色</span>
+              <ul class="feature-list">
+                <li>有自己的生活和鄰居</li>
+                <li>會分享日常</li>
+                <li>會記住你的喜好</li>
+              </ul>
+            </div>
+            <div class="project-links">
+              <a
+                href="https://github.com/emily4027/astrbot_plugin_cabin_world"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="link-chip"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.95 10.95 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.13v3.16c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+                </svg>
+                <span>GitHub 專案</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- AI 寵物照片 -->
+          <div class="sketch-pet-box">
+            <img
+              src="https://i.pinimg.com/1200x/26/63/10/2663108d74082a5e4d719879e5566e64.jpg"
+              alt="開源 AI 寵物"
+              class="sketch-pet-img"
+              loading="lazy"
+              onerror="this.onerror=null; this.src='https://placehold.co/400x400/faf8f3/16325c?text=AI+Pet';"
+            />
+          </div>
+        </div>
+
+        <!-- 我的判斷：問題 → 判斷 → 結果 -->
+        <div class="judgment-block">
+          <h3 class="judgment-heading">我的判斷</h3>
+          <div class="steps-flow">
+            <div class="step-item">
+              <span class="step-tag">問題</span>
+              <p class="step-desc">挑影片時不懂變通</p>
+            </div>
+
+            <div class="step-arrow" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 16h21M19 9l7 7-7 7" />
+              </svg>
+            </div>
+
+            <div class="step-item is-highlight">
+              <span class="step-tag">判斷</span>
+              <p class="step-desc">規則訂得太死，改以一般人的彈性習慣為準</p>
+            </div>
+
+            <div class="step-arrow" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 16h21M19 9l7 7-7 7" />
+              </svg>
+            </div>
+
+            <div class="step-item">
+              <span class="step-tag">結果</span>
+              <p class="step-desc">挑選表現有所改善</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 我如何與 AI 協作 -->
+      <section id="workflow" class="section-wrap reveal" aria-labelledby="workflow-title">
+        <span class="section-label">協作方式</span>
+        <h2 id="workflow-title" class="section-title">我如何與 AI 協作</h2>
+
+        <div class="flow-diagram" role="region" aria-label="AI 協作分工流程圖">
+          <div class="flow-node node-me">
+            <div class="flow-node-title">我</div>
+            <p class="flow-node-desc">定目標、做決定、驗收成果</p>
+          </div>
+
+          <div class="flow-connector-v" aria-hidden="true"></div>
+
+          <div class="flow-ai-row">
+            <div class="flow-node">
+              <div class="flow-node-title">Claude</div>
+              <p class="flow-node-desc">需求對齊、前端、撰寫圖片生成提示詞</p>
+            </div>
+
+            <div class="review-connector">
+              <svg viewBox="0 0 72 28" fill="none" stroke="#d95d16" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 9h56M55 3l9 6-9 6" />
+                <path d="M64 19H8M17 13l-9 6 9 6" />
+              </svg>
+              <span class="review-connector-label">互相審查程式碼</span>
+            </div>
+
+            <div class="flow-node">
+              <div class="flow-node-title">Codex</div>
+              <p class="flow-node-desc">後端、圖片生成</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="process-notes">
+          <div class="process-note-item">
+            <h3><span>／</span>交接</h3>
+            <p>開工前先讀共用進度板，確認是最新紀錄，並寫下目前進度</p>
+          </div>
+          <div class="process-note-item">
+            <h3><span>／</span>每週檢討</h3>
+            <p>清除過時或互相衝突的規則</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. 專業技能 -->
+      <section id="skills" class="section-wrap reveal" aria-labelledby="skills-title">
+        <span class="section-label">能力</span>
+        <h2 id="skills-title" class="section-title">專業技能</h2>
+
+        <div class="skills-list">
+          <div class="skill-row">
+            <div class="skill-cat">AI 協作</div>
+            <div class="skill-val">任務分工、交叉審查、成果驗收</div>
+          </div>
+          <div class="skill-row">
+            <div class="skill-cat">程式</div>
+            <div class="skill-val">C、Python 基礎，使用過 Git</div>
+          </div>
+          <div class="skill-row">
+            <div class="skill-cat">修習課程</div>
+            <div class="skill-val">資料結構、演算法、人工智慧導論、資料探勘</div>
+          </div>
+          <div class="skill-row">
+            <div class="skill-cat">基礎訓練</div>
+            <div class="skill-val">數理基礎與邏輯推理訓練</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. 持續學習 -->
+      <section id="learning" class="section-wrap reveal" aria-labelledby="learning-title">
+        <span class="section-label">學習習慣</span>
+        <h2 id="learning-title" class="section-title">持續學習</h2>
+
+        <ul class="learning-list">
+          <li>經常閱讀科技文章、關注開源工具，學習 AI 工作流程與提示詞技巧</li>
+          <li>設定每週排程尋找新的開源模型，用來改進 AI 寵物</li>
+        </ul>
+      </section>
+
+      <!-- 6. 其他作品 -->
+      <section id="other-work" class="section-wrap reveal" aria-labelledby="other-work-title">
+        <span class="section-label">其他作品</span>
+        <h2 id="other-work-title" class="section-title" style="margin-bottom: 1rem;">更多實作</h2>
+        <p class="other-work-name">怪物彈珠工具網站</p>
+        <div class="project-links">
+          <a
+            href="https://emily4027.github.io/monster-strike-toolbox/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="link-chip is-primary"
+          >
+            <span>前往使用</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/>
+            </svg>
+          </a>
+          <a
+            href="https://github.com/emily4027/monster-strike-toolbox"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="link-chip"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.95 10.95 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.13v3.16c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+            </svg>
+            <span>GitHub 專案</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- 7. 聯繫我 -->
+      <section id="contact" class="contact-section reveal" aria-labelledby="contact-title">
+        <span class="section-label">聯絡</span>
+        <h2 id="contact-title" class="section-title" style="margin-bottom: 1.25rem;">聯繫我</h2>
+        <div class="contact-card">
+          <p class="contact-text">歡迎透過 GitHub 查看我的更多開源專案與動態，或填寫下方表單留言給我。</p>
+          <div class="project-links" style="margin-top: 0;">
+            <a
+              href="https://github.com/emily4027"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="link-chip is-primary"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.95 10.95 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.13v3.16c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+              </svg>
+              <span>GitHub：emily4027</span>
+            </a>
+          </div>
+
+          <form id="contact-form" class="contact-form" novalidate>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="contact-name" class="form-label">稱呼</label>
+                <input
+                  type="text"
+                  id="contact-name"
+                  name="name"
+                  class="form-input"
+                  placeholder="您的姓名或公司名稱"
+                  required
+                />
+              </div>
+              <div class="form-group">
+                <label for="contact-email" class="form-label">Email</label>
+                <input
+                  type="email"
+                  id="contact-email"
+                  name="email"
+                  class="form-input"
+                  placeholder="name@example.com"
+                  required
+                />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="contact-message" class="form-label">訊息內容</label>
+              <textarea
+                id="contact-message"
+                name="message"
+                class="form-textarea"
+                placeholder="想交流的內容或職缺資訊..."
+                required
+              ></textarea>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary btn-submit">送出訊息</button>
+              <span id="form-feedback" class="form-feedback" role="status" aria-live="polite"></span>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // 尊重使用者的「減少動態效果」設定
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // 捲動進場動畫
+      const revealItems = document.querySelectorAll('.reveal');
+      if (prefersReducedMotion || !('IntersectionObserver' in window)) {
+        revealItems.forEach((el) => el.classList.add('is-visible'));
+      } else {
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('is-visible');
+                observer.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.1 }
+        );
+        revealItems.forEach((el) => observer.observe(el));
+      }
+
+      // 「看代表作」按鈕平滑捲動（支援減少動態效果）
+      const ctaLink = document.querySelector('a[href="#flagship"]');
+      if (ctaLink) {
+        ctaLink.addEventListener('click', (e) => {
+          const target = document.getElementById('flagship');
+          if (target) {
+            e.preventDefault();
+            target.scrollIntoView({
+              behavior: prefersReducedMotion ? 'auto' : 'smooth',
+              block: 'start'
+            });
+            target.setAttribute('tabindex', '-1');
+            target.focus({ preventScroll: true });
+          }
+        });
+      }
+
+      // 聯繫表單前端驗證與提示（純靜態頁面示範）
+      const contactForm = document.getElementById('contact-form');
+      const formFeedback = document.getElementById('form-feedback');
+      if (contactForm && formFeedback) {
+        contactForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('contact-name').value.trim();
+          const email = document.getElementById('contact-email').value.trim();
+          const message = document.getElementById('contact-message').value.trim();
+
+          if (!name || !email || !message) {
+            formFeedback.textContent = '請填寫所有欄位後再送出。';
+            return;
+          }
+
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            formFeedback.textContent = '請輸入有效的 Email 格式。';
+            return;
+          }
+
+          formFeedback.textContent = '感謝您的留言！表單內容已驗證（目前為靜態展示頁面，尚未串接寄信後端）。';
+          contactForm.reset();
+        });
+      }
+
+      // 背景音樂開關
+      const bgMusic = document.getElementById('bg-music');
+      const musicToggle = document.getElementById('music-toggle');
+      const musicLabel = document.getElementById('music-label');
+      if (bgMusic && musicToggle && musicLabel) {
+        bgMusic.volume = 0.4;
+        musicToggle.addEventListener('click', () => {
+          if (bgMusic.paused) {
+            bgMusic.play().then(() => {
+              musicToggle.classList.add('is-active');
+              musicToggle.setAttribute('aria-pressed', 'true');
+              musicToggle.setAttribute('aria-label', '暫停背景音樂');
+              musicLabel.textContent = '音樂開';
+            }).catch(() => {
+              musicLabel.textContent = '無法播放';
+            });
+          } else {
+            bgMusic.pause();
+            musicToggle.classList.remove('is-active');
+            musicToggle.setAttribute('aria-pressed', 'false');
+            musicToggle.setAttribute('aria-label', '播放背景音樂');
+            musicLabel.textContent = '音樂關';
+          }
+        });
+      }
+
+      // 深色 / 淺色配色切換
+      const themeToggle = document.getElementById('theme-toggle');
+      const themeLabel = document.getElementById('theme-label');
+      const applyTheme = (theme) => {
+        const isDark = theme === 'dark';
+        if (isDark) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+        }
+        if (themeToggle && themeLabel) {
+          themeToggle.setAttribute('aria-pressed', String(isDark));
+          themeLabel.textContent = isDark ? '淺色' : '深色';
+        }
+      };
+
+      const savedTheme = localStorage.getItem('preferred-theme');
+      if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        applyTheme('dark');
+      }
+
+      if (themeToggle) {
+        themeToggle.addEventListener('click', () => {
+          const isCurrentlyDark = document.documentElement.getAttribute('data-theme') === 'dark';
+          const nextTheme = isCurrentlyDark ? 'light' : 'dark';
+          applyTheme(nextTheme);
+          localStorage.setItem('preferred-theme', nextTheme);
+        });
+      }
+    });
+  </script>
+</body>
+</html>
